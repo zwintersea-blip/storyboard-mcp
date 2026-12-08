@@ -1,0 +1,75 @@
+"""Command-line entrypoint for storyboard-mcp."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .mcp_server import serve_stdio
+from .renderer import render_storyboard
+from .schema import load_storyboard
+from .tts import VOICE_PRESETS
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="storyboard-mcp",
+        description="Deterministic JSON-storyboard-to-MP4 renderer and MCP server for AI coding agents.",
+    )
+    parser.add_argument("--version", action="version", version=f"storyboard-mcp {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_val = sub.add_parser("validate", help="Validate a storyboard JSON file and print summary")
+    p_val.add_argument("storyboard", type=Path, help="Path to storyboard .json file")
+
+    p_ren = sub.add_parser("render", help="Render a storyboard JSON file into an MP4 video")
+    p_ren.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
+    p_ren.add_argument("-o", "--output", type=Path, required=True, help="Output .mp4 path")
+    p_ren.add_argument(
+        "--voice-engine",
+        choices=("synthetic", "edge-tts"),
+        default="synthetic",
+        help="Speech synthesis backend (default: synthetic offline WAV)",
+    )
+    p_ren.add_argument("--no-srt", action="store_true", help="Skip companion .srt subtitle generation")
+
+    sub.add_parser("voices", help="List built-in neural TTS voice presets")
+    sub.add_parser("serve-mcp", help="Start the Model Context Protocol (MCP) JSON-RPC stdio server")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command == "voices":
+        print(json.dumps(VOICE_PRESETS, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "validate":
+        spec = load_storyboard(args.storyboard)
+        print(json.dumps({"valid": True, "summary": spec.to_summary()}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "render":
+        spec = load_storyboard(args.input)
+        res = render_storyboard(
+            spec,
+            args.output,
+            voice_engine=args.voice_engine,
+            export_srt=not args.no_srt,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "serve-mcp":
+        return serve_stdio()
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

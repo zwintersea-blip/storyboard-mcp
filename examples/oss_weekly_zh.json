@@ -1,0 +1,30 @@
+{
+  "title": "开源技术速览：MCP 协议如何连接代码智能体",
+  "aspect_ratio": "9:16",
+  "resolution": [360, 640],
+  "fps": 24,
+  "voice_map": {
+    "Host": "zh_host_energetic"
+  },
+  "scenes": [
+    {
+      "scene_id": 1,
+      "speaker": "Host",
+      "narration": "过去接一个外部工具要写一套胶水代码，现在通过标准 MCP 协议，所有智能体都能即插即用。",
+      "duration_sec": 2.0,
+      "camera_motion": "zoom_in",
+      "accent_hex": "F59E0B",
+      "pause_after_sec": 0.2
+    },
+    {
+      "scene_id": 2,
+      "speaker": "Host",
+      "narration": "把结构化分镜直接交给本地 FFmpeg 渲染管线，零手工剪辑即可输出高清成片与精准字幕。",
+      "duration_sec": 2.0,
+      "camera_motion": "pan_left",
+      "transition_flash": true,
+      "accent_hex": "10B981",
+      "pause_after_sec": 0.25
+    }
+  ]
+}

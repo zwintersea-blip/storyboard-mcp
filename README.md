@@ -1,0 +1,118 @@
+# storyboard-mcp
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+[![MCP Compatible](https://img.shields.io/badge/MCP-stdio%20JSON--RPC-green.svg)](src/storyboard_mcp/mcp_server.py)
+
+[English](README.md) | [简体中文](README.zh-CN.md)
+
+Deterministic **JSON-Storyboard-to-MP4 Video Rendering Engine** and **Model Context Protocol (MCP) Server** built for AI coding agents (**OpenAI Codex CLI**, **Claude Code**, **Cursor**).
+
+Turn structured scene specifications into ready-to-publish H.264 + AAC `.mp4` videos (`16:9`, `9:16`, or `1:1`) with programmatic FFmpeg camera motion (`zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `shake`, `static`), beat-flash transitions, multi-speaker neural TTS alignment, and frame-accurate `.srt` subtitle tracks.
+
+---
+
+## Key Capabilities
+
+- **Zero Mandatory Python Dependencies**: Core schema, MCP `stdio` JSON-RPC 2.0 server, SubRip `.srt` timeline generator, synthetic PCM WAV offline audio generator, and FFmpeg filtergraph builder use only the **Python 3.11+ standard library** + system `ffmpeg`.
+- **First-Class MCP Stdio Server (`storyboard-mcp serve-mcp`)**: Exposes four structured tools directly to **OpenAI Codex CLI**, **Claude Code**, and **Cursor**:
+  - `storyboard_validate` — validate storyboard JSON & calculate resolution and duration
+  - `storyboard_list_voices` — list built-in English & Chinese neural voice presets
+  - `storyboard_export_srt` — export frame-aligned `.srt` captions
+  - `storyboard_render_video` — render complete H.264/AAC `.mp4` + `.srt`
+- **Offline-First & Neural TTS Ready**: Ships with a deterministic standard-library WAV generator (`--voice-engine synthetic`) so CI pipelines and offline previews work out of the box without API keys, plus optional `edge-tts` integration (`pip install -e ".[tts]"`).
+
+---
+
+## Quick Start
+
+### Prerequisites
+- Python `3.11+`
+- `ffmpeg` and `ffprobe` on `PATH` (`brew install ffmpeg` on macOS, `apt install ffmpeg` on Ubuntu)
+
+### Installation
+
+```bash
+git clone https://github.com/zwintersea-blip/storyboard-mcp.git
+cd storyboard-mcp
+python3 -m pip install -e .
+# Optional neural speech synthesis support:
+# python3 -m pip install -e ".[tts]"
+```
+
+### Render a Video from the CLI
+
+```bash
+storyboard-mcp validate examples/voyager_brief.json
+storyboard-mcp render -i examples/voyager_brief.json -o output/voyager_brief.mp4
+```
+
+This produces `output/voyager_brief.mp4` (`H.264 yuv420p` + `AAC`) and `output/voyager_brief.srt`.
+
+---
+
+## Connect to OpenAI Codex CLI (`~/.codex/config.toml`)
+
+```toml
+[mcp_servers.storyboard]
+command = "storyboard-mcp"
+args = ["serve-mcp"]
+enabled = true
+startup_timeout_sec = 30
+tool_timeout_sec = 600
+```
+
+## Connect to Claude Code / Cursor (`mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "storyboard": {
+      "command": "storyboard-mcp",
+      "args": ["serve-mcp"]
+    }
+  }
+}
+```
+
+---
+
+## Storyboard JSON Schema Example
+
+```json
+{
+  "title": "Deep Space Telemetry Brief",
+  "aspect_ratio": "16:9",
+  "resolution": [1280, 720],
+  "fps": 24,
+  "voice_map": {
+    "Narrator": "en_narrator_warm"
+  },
+  "scenes": [
+    {
+      "scene_id": 1,
+      "speaker": "Narrator",
+      "narration": "Twenty-four billion kilometers from Earth, a two-watt transmitter still locks onto the Deep Space Network.",
+      "duration_sec": 3.5,
+      "camera_motion": "zoom_in",
+      "transition_flash": false,
+      "accent_hex": "38BDF8",
+      "pause_after_sec": 0.25
+    }
+  ]
+}
+```
+
+Each scene optionally accepts `"image_path"` (PNG/JPG keyframe) or `"clip_path"` (MP4 B-roll clip). When omitted, `storyboard-mcp` automatically renders a clean dark-slate procedural keyframe via FFmpeg `lavfi`.
+
+---
+
+## Running Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## License
+
+Released under the [MIT License](LICENSE).

@@ -1,0 +1,40 @@
+{
+  "title": "Deep Space Telemetry Brief",
+  "aspect_ratio": "16:9",
+  "resolution": [640, 360],
+  "fps": 24,
+  "voice_map": {
+    "Narrator": "en_narrator_warm",
+    "Telemetry": "en_tech_crisp"
+  },
+  "scenes": [
+    {
+      "scene_id": 1,
+      "speaker": "Narrator",
+      "narration": "Twenty-four billion kilometers from Earth, a two-watt transmitter still locks onto the Deep Space Network.",
+      "duration_sec": 2.0,
+      "camera_motion": "zoom_in",
+      "accent_hex": "38BDF8",
+      "pause_after_sec": 0.2
+    },
+    {
+      "scene_id": 2,
+      "speaker": "Telemetry",
+      "narration": "Round-trip light time exceeds forty-five hours. Every command packet is verified before uplink.",
+      "duration_sec": 2.0,
+      "camera_motion": "pan_right",
+      "transition_flash": true,
+      "accent_hex": "A78BFA",
+      "pause_after_sec": 0.2
+    },
+    {
+      "scene_id": 3,
+      "speaker": "Narrator",
+      "narration": "Deterministic engineering keeps forty-year-old flight software alive in interstellar space.",
+      "duration_sec": 2.0,
+      "camera_motion": "zoom_out",
+      "accent_hex": "34D399",
+      "pause_after_sec": 0.3
+    }
+  ]
+}

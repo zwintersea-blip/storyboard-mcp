@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "storyboard-mcp"
+version = "0.1.0"
+description = "Deterministic JSON-storyboard-to-MP4 video rendering engine and Model Context Protocol (MCP) server for OpenAI Codex CLI, Claude Code, and Cursor."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+  { name = "zwintersea-blip", email = "315037318+zwintersea-blip@users.noreply.github.com" }
+]
+keywords = ["mcp", "codex", "ffmpeg", "video-generation", "storyboard", "tts", "ai-agents"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Video",
+]
+
+[project.optional-dependencies]
+tts = ["edge-tts>=6.1.12"]
+
+[project.scripts]
+storyboard-mcp = "storyboard_mcp.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

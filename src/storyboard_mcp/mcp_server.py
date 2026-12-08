@@ -1,0 +1,163 @@
+"""Zero-dependency Model Context Protocol (MCP) JSON-RPC 2.0 stdio server."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, TextIO
+
+from . import __version__
+from .renderer import render_storyboard
+from .schema import load_storyboard, parse_storyboard_dict
+from .subtitles import write_srt
+from .tts import VOICE_PRESETS
+
+PROTOCOL_VERSION = "2024-11-05"
+
+MCP_TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "storyboard_validate",
+        "description": "Validate a storyboard JSON file or inline object and return resolution, scene count, and estimated duration.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "storyboard_path": {"type": "string", "description": "Path to a storyboard .json file"},
+                "storyboard": {"type": "object", "description": "Inline storyboard JSON object"},
+            },
+        },
+    },
+    {
+        "name": "storyboard_list_voices",
+        "description": "List built-in neural TTS voice presets available for multi-speaker narration.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "storyboard_export_srt",
+        "description": "Generate an aligned SubRip (.srt) subtitle file from a storyboard specification.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "storyboard_path": {"type": "string"},
+                "output_srt": {"type": "string"},
+            },
+            "required": ["storyboard_path", "output_srt"],
+        },
+    },
+    {
+        "name": "storyboard_render_video",
+        "description": "Render a storyboard JSON into an H.264/AAC MP4 video with FFmpeg camera motion and optional .srt subtitles.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "storyboard_path": {"type": "string", "description": "Path to input storyboard .json"},
+                "output_mp4": {"type": "string", "description": "Target output .mp4 path"},
+                "voice_engine": {
+                    "type": "string",
+                    "enum": ["synthetic", "edge-tts"],
+                    "default": "synthetic",
+                },
+                "export_srt": {"type": "boolean", "default": True},
+            },
+            "required": ["storyboard_path", "output_mp4"],
+        },
+    },
+]
+
+
+def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    if name == "storyboard_list_voices":
+        return {"voices": VOICE_PRESETS}
+
+    if name == "storyboard_validate":
+        if arguments.get("storyboard_path"):
+            spec = load_storyboard(Path(str(arguments["storyboard_path"])))
+        elif isinstance(arguments.get("storyboard"), dict):
+            spec = parse_storyboard_dict(arguments["storyboard"])
+        else:
+            raise ValueError("Provide either 'storyboard_path' or inline 'storyboard' object.")
+        return {"valid": True, "summary": spec.to_summary()}
+
+    if name == "storyboard_export_srt":
+        spec = load_storyboard(Path(str(arguments["storyboard_path"])))
+        out = write_srt(Path(str(arguments["output_srt"])).resolve(), spec.scenes)
+        return {"ok": True, "output_srt": str(out), "scene_count": len(spec.scenes)}
+
+    if name == "storyboard_render_video":
+        spec = load_storyboard(Path(str(arguments["storyboard_path"])))
+        return render_storyboard(
+            spec,
+            Path(str(arguments["output_mp4"])),
+            voice_engine=str(arguments.get("voice_engine", "synthetic")),
+            export_srt=bool(arguments.get("export_srt", True)),
+        )
+
+    raise ValueError(f"Unknown MCP tool: {name}")
+
+
+def handle_rpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
+    """Process a single JSON-RPC 2.0 request or notification."""
+    method = msg.get("method")
+    req_id = msg.get("id")
+
+    # Notifications carry no id and expect no response
+    if req_id is None:
+        return None
+
+    try:
+        if method == "initialize":
+            client_proto = (msg.get("params") or {}).get("protocolVersion") or PROTOCOL_VERSION
+            result: dict[str, Any] = {
+                "protocolVersion": client_proto,
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "storyboard-mcp", "version": __version__},
+            }
+        elif method == "ping":
+            result = {}
+        elif method == "tools/list":
+            result = {"tools": MCP_TOOLS}
+        elif method == "tools/call":
+            params = msg.get("params") or {}
+            tool_name = str(params.get("name") or "")
+            tool_args = params.get("arguments") or {}
+            try:
+                payload = _dispatch_tool_call(tool_name, tool_args)
+                result = {
+                    "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}],
+                    "isError": False,
+                }
+            except Exception as tool_exc:
+                result = {
+                    "content": [{"type": "text", "text": json.dumps({"error": str(tool_exc)}, ensure_ascii=False)}],
+                    "isError": True,
+                }
+        else:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32601, "message": f"Method not found: {method}"},
+            }
+        return {"jsonrpc": "2.0", "id": req_id, "result": result}
+    except Exception as exc:
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": {"code": -32603, "message": str(exc)},
+        }
+
+
+def serve_stdio(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
+    """Run line-delimited JSON-RPC 2.0 MCP loop over stdio."""
+    for raw_line in stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        resp = handle_rpc_message(msg)
+        if resp is not None:
+            stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            stdout.flush()
+    return 0
