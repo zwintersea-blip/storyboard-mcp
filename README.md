@@ -1,5 +1,6 @@
 # storyboard-mcp
 
+[![CI](https://github.com/zwintersea-blip/storyboard-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zwintersea-blip/storyboard-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 [![MCP Compatible](https://img.shields.io/badge/MCP-stdio%20JSON--RPC-green.svg)](src/storyboard_mcp/mcp_server.py)

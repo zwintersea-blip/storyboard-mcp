@@ -85,6 +85,25 @@ class TestTimelineAndVtt(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertTrue(fcp_out.is_file())
 
+    def test_render_bundled_vtt_and_fcpxml(self) -> None:
+        out_mp4 = self.tmp_dir / "bundled.mp4"
+        self.assertEqual(
+            cli_main([
+                "render",
+                "-i",
+                str(self.sample_json),
+                "-o",
+                str(out_mp4),
+                "--export-vtt",
+                "--export-fcpxml",
+            ]),
+            0,
+        )
+        self.assertTrue(out_mp4.is_file())
+        self.assertTrue(out_mp4.with_suffix(".srt").is_file())
+        self.assertTrue(out_mp4.with_suffix(".vtt").is_file())
+        self.assertTrue(out_mp4.with_suffix(".fcpxml").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
