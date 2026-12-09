@@ -10,7 +10,8 @@ from typing import Any, TextIO
 from . import __version__
 from .renderer import render_storyboard
 from .schema import load_storyboard, parse_storyboard_dict
-from .subtitles import write_srt
+from .subtitles import write_srt, write_vtt
+from .timeline import write_fcpxml
 from .tts import VOICE_PRESETS
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -42,6 +43,30 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "output_srt": {"type": "string"},
             },
             "required": ["storyboard_path", "output_srt"],
+        },
+    },
+    {
+        "name": "storyboard_export_vtt",
+        "description": "Generate a WebVTT (.vtt) HTML5 video caption track with speaker voice tags from a storyboard.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "storyboard_path": {"type": "string"},
+                "output_vtt": {"type": "string"},
+            },
+            "required": ["storyboard_path", "output_vtt"],
+        },
+    },
+    {
+        "name": "storyboard_export_fcpxml",
+        "description": "Export an editable FCPXML 1.10 timeline project for Final Cut Pro or DaVinci Resolve.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "storyboard_path": {"type": "string"},
+                "output_fcpxml": {"type": "string"},
+            },
+            "required": ["storyboard_path", "output_fcpxml"],
         },
     },
     {
@@ -82,6 +107,16 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         spec = load_storyboard(Path(str(arguments["storyboard_path"])))
         out = write_srt(Path(str(arguments["output_srt"])).resolve(), spec.scenes)
         return {"ok": True, "output_srt": str(out), "scene_count": len(spec.scenes)}
+
+    if name == "storyboard_export_vtt":
+        spec = load_storyboard(Path(str(arguments["storyboard_path"])))
+        out = write_vtt(Path(str(arguments["output_vtt"])).resolve(), spec.scenes)
+        return {"ok": True, "output_vtt": str(out), "scene_count": len(spec.scenes)}
+
+    if name == "storyboard_export_fcpxml":
+        spec = load_storyboard(Path(str(arguments["storyboard_path"])))
+        out = write_fcpxml(Path(str(arguments["output_fcpxml"])).resolve(), spec)
+        return {"ok": True, "output_fcpxml": str(out), "scene_count": len(spec.scenes)}
 
     if name == "storyboard_render_video":
         spec = load_storyboard(Path(str(arguments["storyboard_path"])))

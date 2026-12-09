@@ -11,7 +11,7 @@
 ## 核心优势
 
 - **零强制第三方 Python 依赖**：核心 Schema 校验、MCP `stdio` JSON-RPC 2.0 协议栈、SRT 字幕时间轴计算、离线合成音频生成与 FFmpeg 滤镜链构建全部基于 **Python 3.11+ 标准库** + 系统 `ffmpeg`。
-- **原生接入 Codex CLI / Claude Code / Cursor**：通过 `storyboard-mcp serve-mcp` 暴露 4 个标准化 MCP 工具（`storyboard_validate`、`storyboard_list_voices`、`storyboard_export_srt`、`storyboard_render_video`）。
+- **原生接入 Codex CLI / Claude Code / Cursor**：通过 `storyboard-mcp serve-mcp` 暴露 6 个标准化 MCP 工具（`storyboard_validate`、`storyboard_list_voices`、`storyboard_export_srt`、`storyboard_export_vtt`、`storyboard_export_fcpxml`、`storyboard_render_video`），支持一键导出 Final Cut Pro / DaVinci Resolve 可二次精修的 `.fcpxml` 时间线工程与 HTML5 `.vtt` 网页字幕。
 - **离线确定性测试 + 可选神经网络配音**：默认内置离线合成音轨（无需任何外部密钥即可跑通完整成片流水线与 CI 测试），也可通过 `pip install -e ".[tts]"` 开启 `edge-tts` 多角色语音合成。
 
 ---

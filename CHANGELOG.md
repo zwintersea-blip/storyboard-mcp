@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0] - 2026-12-09
+
+### Added
+- WebVTT (`.vtt`) caption track exporter (`export-vtt` CLI & `storyboard_export_vtt` MCP tool) with `<v Speaker>` voice span tags for HTML5 players.
+- FCPXML 1.10 non-linear editor timeline exporter (`export-fcpxml` CLI & `storyboard_export_fcpxml` MCP tool) compatible with Final Cut Pro and DaVinci Resolve.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added
