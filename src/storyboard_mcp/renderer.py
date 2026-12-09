@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Any
 
 from .schema import SceneSpec, StoryboardSpec
-from .subtitles import write_srt
+from .subtitles import write_srt, write_vtt
+from .timeline import write_fcpxml
 from .tts import resolve_voice_id, synthesize_speech
 
 
@@ -236,8 +237,10 @@ def render_storyboard(
     *,
     voice_engine: str = "synthetic",
     export_srt: bool = True,
+    export_vtt: bool = False,
+    export_fcpxml: bool = False,
 ) -> dict[str, Any]:
-    """Render all scenes of a StoryboardSpec into an MP4 file and companion .srt subtitle track."""
+    """Render all scenes of a StoryboardSpec into an MP4 file and companion caption/timeline files."""
     ffmpeg = find_binary("ffmpeg")
     out_path = output_mp4.resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -324,12 +327,22 @@ def render_storyboard(
     if export_srt:
         srt_path = write_srt(out_path.with_suffix(".srt"), spec.scenes, durations)
 
+    vtt_path: Path | None = None
+    if export_vtt:
+        vtt_path = write_vtt(out_path.with_suffix(".vtt"), spec.scenes, durations)
+
+    fcpxml_path: Path | None = None
+    if export_fcpxml:
+        fcpxml_path = write_fcpxml(out_path.with_suffix(".fcpxml"), spec, durations)
+
     actual_total = round(probe_duration_sec(out_path), 3)
     return {
         "ok": True,
         "title": spec.title,
         "output_mp4": str(out_path),
         "output_srt": str(srt_path) if srt_path else None,
+        "output_vtt": str(vtt_path) if vtt_path else None,
+        "output_fcpxml": str(fcpxml_path) if fcpxml_path else None,
         "resolution": [spec.width, spec.height],
         "fps": spec.fps,
         "scene_count": len(spec.scenes),

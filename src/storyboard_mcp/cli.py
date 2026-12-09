@@ -37,6 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Speech synthesis backend (default: synthetic offline WAV)",
     )
     p_ren.add_argument("--no-srt", action="store_true", help="Skip companion .srt subtitle generation")
+    p_ren.add_argument("--export-vtt", action="store_true", help="Also export companion .vtt HTML5 caption track")
+    p_ren.add_argument("--export-fcpxml", action="store_true", help="Also export companion .fcpxml NLE timeline")
 
     p_vtt = sub.add_parser("export-vtt", help="Export WebVTT (.vtt) captions for HTML5 players")
     p_vtt.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
@@ -71,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
             args.output,
             voice_engine=args.voice_engine,
             export_srt=not args.no_srt,
+            export_vtt=args.export_vtt,
+            export_fcpxml=args.export_fcpxml,
         )
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0

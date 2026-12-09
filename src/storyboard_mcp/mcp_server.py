@@ -83,6 +83,8 @@ MCP_TOOLS: list[dict[str, Any]] = [
                     "default": "synthetic",
                 },
                 "export_srt": {"type": "boolean", "default": True},
+                "export_vtt": {"type": "boolean", "default": False},
+                "export_fcpxml": {"type": "boolean", "default": False},
             },
             "required": ["storyboard_path", "output_mp4"],
         },
@@ -125,6 +127,8 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             Path(str(arguments["output_mp4"])),
             voice_engine=str(arguments.get("voice_engine", "synthetic")),
             export_srt=bool(arguments.get("export_srt", True)),
+            export_vtt=bool(arguments.get("export_vtt", False)),
+            export_fcpxml=bool(arguments.get("export_fcpxml", False)),
         )
 
     raise ValueError(f"Unknown MCP tool: {name}")
