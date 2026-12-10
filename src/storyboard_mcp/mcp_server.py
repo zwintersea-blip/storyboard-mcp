@@ -10,7 +10,7 @@ from typing import Any, TextIO
 from . import __version__
 from .renderer import render_storyboard
 from .schema import load_storyboard, parse_storyboard_dict
-from .subtitles import write_srt, write_vtt
+from .subtitles import write_ass, write_srt, write_vtt
 from .timeline import write_fcpxml
 from .tts import VOICE_PRESETS
 
@@ -58,6 +58,18 @@ MCP_TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "storyboard_export_ass",
+        "description": "Generate a resolution-aware Advanced SubStation Alpha (.ass) styled subtitle file for vertical or landscape video.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "storyboard_path": {"type": "string"},
+                "output_ass": {"type": "string"},
+            },
+            "required": ["storyboard_path", "output_ass"],
+        },
+    },
+    {
         "name": "storyboard_export_fcpxml",
         "description": "Export an editable FCPXML 1.10 timeline project for Final Cut Pro or DaVinci Resolve.",
         "inputSchema": {
@@ -84,7 +96,9 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 },
                 "export_srt": {"type": "boolean", "default": True},
                 "export_vtt": {"type": "boolean", "default": False},
+                "export_ass": {"type": "boolean", "default": False},
                 "export_fcpxml": {"type": "boolean", "default": False},
+                "burn_subtitles": {"type": "boolean", "default": False},
             },
             "required": ["storyboard_path", "output_mp4"],
         },
@@ -115,6 +129,17 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         out = write_vtt(Path(str(arguments["output_vtt"])).resolve(), spec.scenes)
         return {"ok": True, "output_vtt": str(out), "scene_count": len(spec.scenes)}
 
+    if name == "storyboard_export_ass":
+        spec = load_storyboard(Path(str(arguments["storyboard_path"])))
+        out = write_ass(
+            Path(str(arguments["output_ass"])).resolve(),
+            spec.scenes,
+            width=spec.width,
+            height=spec.height,
+            title=spec.title,
+        )
+        return {"ok": True, "output_ass": str(out), "scene_count": len(spec.scenes)}
+
     if name == "storyboard_export_fcpxml":
         spec = load_storyboard(Path(str(arguments["storyboard_path"])))
         out = write_fcpxml(Path(str(arguments["output_fcpxml"])).resolve(), spec)
@@ -128,7 +153,9 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             voice_engine=str(arguments.get("voice_engine", "synthetic")),
             export_srt=bool(arguments.get("export_srt", True)),
             export_vtt=bool(arguments.get("export_vtt", False)),
+            export_ass=bool(arguments.get("export_ass", False)),
             export_fcpxml=bool(arguments.get("export_fcpxml", False)),
+            burn_subtitles=bool(arguments.get("burn_subtitles", False)),
         )
 
     raise ValueError(f"Unknown MCP tool: {name}")

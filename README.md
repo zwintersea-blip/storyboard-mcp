@@ -16,13 +16,14 @@ Turn structured scene specifications into ready-to-publish H.264 + AAC `.mp4` vi
 ## Key Capabilities
 
 - **Zero Mandatory Python Dependencies**: Core schema, MCP `stdio` JSON-RPC 2.0 server, SubRip `.srt` timeline generator, synthetic PCM WAV offline audio generator, and FFmpeg filtergraph builder use only the **Python 3.11+ standard library** + system `ffmpeg`.
-- **First-Class MCP Stdio Server (`storyboard-mcp serve-mcp`)**: Exposes six structured tools directly to **OpenAI Codex CLI**, **Claude Code**, and **Cursor**:
+- **First-Class MCP Stdio Server (`storyboard-mcp serve-mcp`)**: Exposes seven structured tools directly to **OpenAI Codex CLI**, **Claude Code**, and **Cursor**:
   - `storyboard_validate` — validate storyboard JSON & calculate resolution and duration
   - `storyboard_list_voices` — list built-in English & Chinese neural voice presets
   - `storyboard_export_srt` — export frame-aligned SubRip (`.srt`) captions
   - `storyboard_export_vtt` — export WebVTT (`.vtt`) HTML5 captions with speaker tags
+  - `storyboard_export_ass` — export resolution-aware Advanced SubStation Alpha (`.ass`) styled captions
   - `storyboard_export_fcpxml` — export editable FCPXML 1.10 timelines for Final Cut Pro & DaVinci Resolve
-  - `storyboard_render_video` — render complete H.264/AAC `.mp4` + `.srt`
+  - `storyboard_render_video` — render complete H.264/AAC `.mp4` with optional `--burn-subtitles` (`libass` auto-detection with graceful sidecar fallback)
 - **Offline-First & Neural TTS Ready**: Ships with a deterministic standard-library WAV generator (`--voice-engine synthetic`) so CI pipelines and offline previews work out of the box without API keys, plus optional `edge-tts` integration (`pip install -e ".[tts]"`).
 
 ---
