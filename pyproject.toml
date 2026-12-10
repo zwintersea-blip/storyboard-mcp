@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "storyboard-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Deterministic JSON-storyboard-to-MP4 video rendering engine and Model Context Protocol (MCP) server for OpenAI Codex CLI, Claude Code, and Cursor."
 readme = "README.md"
 license = { text = "MIT" }

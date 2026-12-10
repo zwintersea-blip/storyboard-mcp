@@ -11,7 +11,7 @@ from . import __version__
 from .mcp_server import serve_stdio
 from .renderer import render_storyboard
 from .schema import load_storyboard
-from .subtitles import write_vtt
+from .subtitles import write_ass, write_vtt
 from .timeline import write_fcpxml
 from .tts import VOICE_PRESETS
 
@@ -38,7 +38,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ren.add_argument("--no-srt", action="store_true", help="Skip companion .srt subtitle generation")
     p_ren.add_argument("--export-vtt", action="store_true", help="Also export companion .vtt HTML5 caption track")
+    p_ren.add_argument("--export-ass", action="store_true", help="Also export companion .ass styled subtitle file")
     p_ren.add_argument("--export-fcpxml", action="store_true", help="Also export companion .fcpxml NLE timeline")
+    p_ren.add_argument(
+        "--burn-subtitles",
+        action="store_true",
+        help="Burn styled ASS captions into video when FFmpeg includes libass (gracefully falls back to sidecar .ass)",
+    )
+
+    p_ass = sub.add_parser("export-ass", help="Export resolution-aware ASS (.ass) styled subtitles")
+    p_ass.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
+    p_ass.add_argument("-o", "--output", type=Path, required=True, help="Output .ass file")
 
     p_vtt = sub.add_parser("export-vtt", help="Export WebVTT (.vtt) captions for HTML5 players")
     p_vtt.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
@@ -74,9 +84,17 @@ def main(argv: list[str] | None = None) -> int:
             voice_engine=args.voice_engine,
             export_srt=not args.no_srt,
             export_vtt=args.export_vtt,
+            export_ass=args.export_ass,
             export_fcpxml=args.export_fcpxml,
+            burn_subtitles=args.burn_subtitles,
         )
         print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "export-ass":
+        spec = load_storyboard(args.input)
+        out = write_ass(args.output.resolve(), spec.scenes, width=spec.width, height=spec.height, title=spec.title)
+        print(json.dumps({"ok": True, "output_ass": str(out), "scene_count": len(spec.scenes)}, ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "export-vtt":

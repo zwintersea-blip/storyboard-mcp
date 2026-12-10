@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0] - 2026-12-10
+
+### Added
+- Resolution-aware Advanced SubStation Alpha (`.ass`) styled subtitle exporter (`export-ass` CLI & `storyboard_export_ass` MCP tool).
+- Optional `--burn-subtitles` / `burn_subtitles` rendering flag with automatic FFmpeg `libass` filter detection and graceful sidecar `.ass` fallback.
+- Bundled `--export-vtt`, `--export-ass`, and `--export-fcpxml` support directly inside `render` CLI and `storyboard_render_video`.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

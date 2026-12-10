@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .schema import SceneSpec, StoryboardSpec
-from .subtitles import write_srt, write_vtt
+from .subtitles import write_ass, write_srt, write_vtt
 from .timeline import write_fcpxml
 from .tts import resolve_voice_id, synthesize_speech
 
@@ -24,6 +25,24 @@ def find_binary(name: str) -> str:
         if candidate.is_file():
             return str(candidate)
     raise RuntimeError(f"Required binary '{name}' not found on PATH. Install FFmpeg first.")
+
+
+def ffmpeg_supports_ass_filter(ffmpeg_bin: str | None = None) -> bool:
+    """Return True if the installed FFmpeg binary includes libass ('ass' video filter)."""
+    binary = ffmpeg_bin or find_binary("ffmpeg")
+    try:
+        out = subprocess.check_output([binary, "-hide_banner", "-filters"], text=True, stderr=subprocess.STDOUT)
+    except Exception:
+        return False
+    return bool(re.search(r"\bass\b\s+V->V", out))
+
+
+def _escape_ffmpeg_filter_path(path: Path) -> str:
+    """Escape filesystem path characters for FFmpeg filtergraph option strings."""
+    raw = path.as_posix()
+    for ch in ("\\", ":", "'", ",", "[", "]"):
+        raw = raw.replace(ch, f"\\{ch}")
+    return raw
 
 
 def probe_duration_sec(media_path: Path) -> float:
@@ -238,7 +257,9 @@ def render_storyboard(
     voice_engine: str = "synthetic",
     export_srt: bool = True,
     export_vtt: bool = False,
+    export_ass: bool = False,
     export_fcpxml: bool = False,
+    burn_subtitles: bool = False,
 ) -> dict[str, Any]:
     """Render all scenes of a StoryboardSpec into an MP4 file and companion caption/timeline files."""
     ffmpeg = find_binary("ffmpeg")
@@ -331,6 +352,52 @@ def render_storyboard(
     if export_vtt:
         vtt_path = write_vtt(out_path.with_suffix(".vtt"), spec.scenes, durations)
 
+    ass_path: Path | None = None
+    if export_ass or burn_subtitles:
+        ass_path = write_ass(
+            out_path.with_suffix(".ass"),
+            spec.scenes,
+            width=spec.width,
+            height=spec.height,
+            title=spec.title,
+            actual_durations=durations,
+        )
+
+    burned = False
+    burn_fallback: str | None = None
+    if burn_subtitles and ass_path is not None:
+        if ffmpeg_supports_ass_filter(ffmpeg):
+            burned_tmp = out_path.with_name(f".{out_path.stem}.burned.mp4")
+            escaped_ass = _escape_ffmpeg_filter_path(ass_path)
+            subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(out_path),
+                    "-vf",
+                    f"ass={escaped_ass}",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "copy",
+                    "-movflags",
+                    "+faststart",
+                    str(burned_tmp),
+                ],
+                check=True,
+            )
+            burned_tmp.replace(out_path)
+            burned = True
+        else:
+            burn_fallback = "ffmpeg_missing_libass_sidecar_ass_exported"
+
     fcpxml_path: Path | None = None
     if export_fcpxml:
         fcpxml_path = write_fcpxml(out_path.with_suffix(".fcpxml"), spec, durations)
@@ -342,7 +409,10 @@ def render_storyboard(
         "output_mp4": str(out_path),
         "output_srt": str(srt_path) if srt_path else None,
         "output_vtt": str(vtt_path) if vtt_path else None,
+        "output_ass": str(ass_path) if ass_path else None,
         "output_fcpxml": str(fcpxml_path) if fcpxml_path else None,
+        "burn_subtitles_applied": burned,
+        "burn_subtitles_note": burn_fallback,
         "resolution": [spec.width, spec.height],
         "fps": spec.fps,
         "scene_count": len(spec.scenes),
