@@ -80,6 +80,17 @@ tool_timeout_sec = 600
 }
 ```
 
+## Docker & Online MCP Inspector
+
+Run as a containerized MCP `stdio` server (includes `ffmpeg`):
+
+```bash
+docker build -t storyboard-mcp .
+docker run --rm -i storyboard-mcp
+```
+
+You can also browse tool schemas, inspect quality checks, or test the server online via [Glama MCP Directory](https://glama.ai/mcp/servers/zwintersea-blip/storyboard-mcp) and [MCP Inspector](https://glama.ai/mcp/inspector).
+
 ---
 
 ## Storyboard JSON Schema Example
