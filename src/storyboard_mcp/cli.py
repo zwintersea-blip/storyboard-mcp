@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .mcp_server import serve_stdio
+from .preview import generate_contact_sheet
 from .renderer import render_storyboard
 from .schema import load_storyboard
 from .subtitles import write_ass, write_vtt
@@ -57,6 +58,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_fcp = sub.add_parser("export-fcpxml", help="Export editable FCPXML 1.10 timeline for Final Cut Pro / DaVinci Resolve")
     p_fcp.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
     p_fcp.add_argument("-o", "--output", type=Path, required=True, help="Output .fcpxml file")
+
+    p_grd = sub.add_parser("preview-grid", help="Generate a contact-sheet PNG grid with one frame per scene")
+    p_grd.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
+    p_grd.add_argument("-o", "--output", type=Path, required=True, help="Output contact-sheet .png path")
+    p_grd.add_argument("--columns", type=int, default=3, help="Grid columns (default: 3)")
+    p_grd.add_argument("--tile-width", type=int, default=320, help="Per-scene tile width in pixels (default: 320)")
+    p_grd.add_argument("--video", type=Path, default=None, help="Optional rendered .mp4 to sample midpoint frames from")
 
     sub.add_parser("voices", help="List built-in neural TTS voice presets")
     sub.add_parser("serve-mcp", help="Start the Model Context Protocol (MCP) JSON-RPC stdio server")
@@ -107,6 +115,18 @@ def main(argv: list[str] | None = None) -> int:
         spec = load_storyboard(args.input)
         out = write_fcpxml(args.output.resolve(), spec)
         print(json.dumps({"ok": True, "output_fcpxml": str(out), "scene_count": len(spec.scenes)}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "preview-grid":
+        spec = load_storyboard(args.input)
+        res = generate_contact_sheet(
+            spec,
+            args.output,
+            columns=args.columns,
+            tile_width=args.tile_width,
+            video_path=args.video.resolve() if args.video else None,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "serve-mcp":
