@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from . import __version__
+from .preview import generate_contact_sheet
 from .renderer import render_storyboard
 from .schema import load_storyboard, parse_storyboard_dict
 from .subtitles import write_ass, write_srt, write_vtt
@@ -82,6 +83,21 @@ MCP_TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "storyboard_preview_grid",
+        "description": "Composite one representative frame per scene into a contact-sheet PNG grid for rapid visual QA.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "storyboard_path": {"type": "string", "description": "Path to input storyboard .json"},
+                "output_png": {"type": "string", "description": "Target output contact-sheet .png path"},
+                "columns": {"type": "integer", "default": 3},
+                "tile_width": {"type": "integer", "default": 320},
+                "video_path": {"type": "string", "description": "Optional rendered .mp4 to sample midpoint frames from"},
+            },
+            "required": ["storyboard_path", "output_png"],
+        },
+    },
+    {
         "name": "storyboard_render_video",
         "description": "Render a storyboard JSON into an H.264/AAC MP4 video with FFmpeg camera motion and optional .srt subtitles.",
         "inputSchema": {
@@ -144,6 +160,17 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         spec = load_storyboard(Path(str(arguments["storyboard_path"])))
         out = write_fcpxml(Path(str(arguments["output_fcpxml"])).resolve(), spec)
         return {"ok": True, "output_fcpxml": str(out), "scene_count": len(spec.scenes)}
+
+    if name == "storyboard_preview_grid":
+        spec = load_storyboard(Path(str(arguments["storyboard_path"])))
+        vpath = Path(str(arguments["video_path"])).resolve() if arguments.get("video_path") else None
+        return generate_contact_sheet(
+            spec,
+            Path(str(arguments["output_png"])),
+            columns=int(arguments.get("columns", 3)),
+            tile_width=int(arguments.get("tile_width", 320)),
+            video_path=vpath,
+        )
 
     if name == "storyboard_render_video":
         spec = load_storyboard(Path(str(arguments["storyboard_path"])))

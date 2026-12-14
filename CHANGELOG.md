@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.0] - 2026-12-14
+
+### Added
+- Contact-sheet thumbnail preview generator (`preview-grid` CLI & `storyboard_preview_grid` MCP tool) using FFmpeg `tile` compositing to sample either pre-render storyboard assets or midpoint frames of a rendered `.mp4` video.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added
