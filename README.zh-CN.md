@@ -1,5 +1,7 @@
 # storyboard-mcp（中文文档）
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-zwintersea-blip-storyboard-mcp-d2685931/badge.svg)](https://www.tensorblock.co/mcp/servers/github-zwintersea-blip-storyboard-mcp-d2685931)
+
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 面向 **OpenAI Codex CLI**、**Claude Code** 与 **Cursor** 的确定性 **JSON 分镜转 MP4 视频渲染引擎** 与标准 **MCP（Model Context Protocol）服务端**。
