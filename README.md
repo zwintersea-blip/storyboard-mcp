@@ -26,7 +26,7 @@ Turn structured scene specifications into ready-to-publish H.264 + AAC `.mp4` vi
   - `storyboard_export_ass` — export resolution-aware Advanced SubStation Alpha (`.ass`) styled captions
   - `storyboard_export_fcpxml` — export editable FCPXML 1.10 timelines for Final Cut Pro & DaVinci Resolve
   - `storyboard_preview_grid` — composite a single contact-sheet PNG grid (one frame per scene) for instant visual QA
-  - `storyboard_render_video` — render complete H.264/AAC `.mp4` with optional `--burn-subtitles` (`libass` auto-detection with graceful sidecar fallback)
+  - `storyboard_render_video` — render complete H.264/AAC `.mp4` with optional `--burn-subtitles` (`libass` auto-detection with graceful sidecar fallback) and EBU R128 `--loudnorm` (`-16 LUFS`) audio normalization
 - **Offline-First & Neural TTS Ready**: Ships with a deterministic standard-library WAV generator (`--voice-engine synthetic`) so CI pipelines and offline previews work out of the box without API keys, plus optional `edge-tts` integration (`pip install -e ".[tts]"`).
 
 ---

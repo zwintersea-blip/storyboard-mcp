@@ -46,6 +46,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Burn styled ASS captions into video when FFmpeg includes libass (gracefully falls back to sidecar .ass)",
     )
+    p_ren.add_argument(
+        "--loudnorm",
+        action="store_true",
+        help="Normalize output audio loudness to EBU R128 (-16 LUFS / -1.5 dBTP) without re-encoding video",
+    )
 
     p_ass = sub.add_parser("export-ass", help="Export resolution-aware ASS (.ass) styled subtitles")
     p_ass.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
@@ -95,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
             export_ass=args.export_ass,
             export_fcpxml=args.export_fcpxml,
             burn_subtitles=args.burn_subtitles,
+            loudnorm=args.loudnorm,
         )
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0

@@ -115,6 +115,11 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "export_ass": {"type": "boolean", "default": False},
                 "export_fcpxml": {"type": "boolean", "default": False},
                 "burn_subtitles": {"type": "boolean", "default": False},
+                "loudnorm": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Apply EBU R128 (-16 LUFS / -1.5 dBTP) loudness normalization",
+                },
             },
             "required": ["storyboard_path", "output_mp4"],
         },
@@ -183,6 +188,7 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             export_ass=bool(arguments.get("export_ass", False)),
             export_fcpxml=bool(arguments.get("export_fcpxml", False)),
             burn_subtitles=bool(arguments.get("burn_subtitles", False)),
+            loudnorm=bool(arguments.get("loudnorm", False)),
         )
 
     raise ValueError(f"Unknown MCP tool: {name}")

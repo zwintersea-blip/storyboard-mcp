@@ -260,6 +260,7 @@ def render_storyboard(
     export_ass: bool = False,
     export_fcpxml: bool = False,
     burn_subtitles: bool = False,
+    loudnorm: bool = False,
 ) -> dict[str, Any]:
     """Render all scenes of a StoryboardSpec into an MP4 file and companion caption/timeline files."""
     ffmpeg = find_binary("ffmpeg")
@@ -398,6 +399,36 @@ def render_storyboard(
         else:
             burn_fallback = "ffmpeg_missing_libass_sidecar_ass_exported"
 
+    loudnorm_applied = False
+    if loudnorm:
+        norm_tmp = out_path.with_name(f".{out_path.stem}.loudnorm.mp4")
+        subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(out_path),
+                "-c:v",
+                "copy",
+                "-af",
+                "loudnorm=I=-16:TP=-1.5:LRA=11",
+                "-c:a",
+                "aac",
+                "-ar",
+                "24000",
+                "-ac",
+                "1",
+                "-movflags",
+                "+faststart",
+                str(norm_tmp),
+            ],
+            check=True,
+        )
+        norm_tmp.replace(out_path)
+        loudnorm_applied = True
+
     fcpxml_path: Path | None = None
     if export_fcpxml:
         fcpxml_path = write_fcpxml(out_path.with_suffix(".fcpxml"), spec, durations)
@@ -413,6 +444,7 @@ def render_storyboard(
         "output_fcpxml": str(fcpxml_path) if fcpxml_path else None,
         "burn_subtitles_applied": burned,
         "burn_subtitles_note": burn_fallback,
+        "loudnorm_applied": loudnorm_applied,
         "resolution": [spec.width, spec.height],
         "fps": spec.fps,
         "scene_count": len(spec.scenes),
