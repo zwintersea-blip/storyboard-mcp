@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.0] - 2026-12-16
+
+### Added
+- Optional EBU R128 (`-16 LUFS` / `-1.5 dBTP`) broadcast loudness normalization (`--loudnorm` CLI flag & `loudnorm` option on `storyboard_render_video` MCP tool) using stream-copied video (`-c:v copy`) for zero visual re-encoding loss.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added
