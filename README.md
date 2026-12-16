@@ -1,5 +1,7 @@
 # storyboard-mcp
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-zwintersea-blip-storyboard-mcp-d2685931/badge.svg)](https://www.tensorblock.co/mcp/servers/github-zwintersea-blip-storyboard-mcp-d2685931)
+
 [![CI](https://github.com/zwintersea-blip/storyboard-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zwintersea-blip/storyboard-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
