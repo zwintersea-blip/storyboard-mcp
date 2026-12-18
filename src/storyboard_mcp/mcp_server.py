@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from . import __version__
+from .doctor import run_doctor
 from .preview import generate_contact_sheet
 from .renderer import render_storyboard
 from .schema import load_storyboard, parse_storyboard_dict
@@ -18,6 +19,11 @@ from .tts import VOICE_PRESETS
 PROTOCOL_VERSION = "2024-11-05"
 
 MCP_TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "storyboard_doctor",
+        "description": "Inspect host Python, FFmpeg/FFprobe binaries, required H.264/AAC encoders, subtitle/audio filters (libass, loudnorm, sidechaincompress), and optional neural TTS availability.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
     {
         "name": "storyboard_validate",
         "description": "Validate a storyboard JSON file or inline object and return resolution, scene count, and estimated duration.",
@@ -120,6 +126,18 @@ MCP_TOOLS: list[dict[str, Any]] = [
                     "default": False,
                     "description": "Apply EBU R128 (-16 LUFS / -1.5 dBTP) loudness normalization",
                 },
+                "bgm_path": {
+                    "type": "string",
+                    "description": "Optional background music file path overriding storyboard bgm_path",
+                },
+                "bgm_volume": {
+                    "type": "number",
+                    "description": "Optional background music gain in [0.0, 1.0] overriding storyboard bgm_volume",
+                },
+                "bgm_duck": {
+                    "type": "boolean",
+                    "description": "Enable sidechain voice-triggered BGM auto-ducking during active narration",
+                },
             },
             "required": ["storyboard_path", "output_mp4"],
         },
@@ -128,6 +146,9 @@ MCP_TOOLS: list[dict[str, Any]] = [
 
 
 def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    if name == "storyboard_doctor":
+        return run_doctor()
+
     if name == "storyboard_list_voices":
         return {"voices": VOICE_PRESETS}
 
@@ -179,6 +200,8 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
 
     if name == "storyboard_render_video":
         spec = load_storyboard(Path(str(arguments["storyboard_path"])))
+        bgm_vol_arg = float(arguments["bgm_volume"]) if arguments.get("bgm_volume") is not None else None
+        bgm_duck_arg = bool(arguments["bgm_duck"]) if arguments.get("bgm_duck") is not None else None
         return render_storyboard(
             spec,
             Path(str(arguments["output_mp4"])),
@@ -189,6 +212,9 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             export_fcpxml=bool(arguments.get("export_fcpxml", False)),
             burn_subtitles=bool(arguments.get("burn_subtitles", False)),
             loudnorm=bool(arguments.get("loudnorm", False)),
+            bgm_path=str(arguments["bgm_path"]) if arguments.get("bgm_path") else None,
+            bgm_volume=bgm_vol_arg,
+            bgm_duck=bgm_duck_arg,
         )
 
     raise ValueError(f"Unknown MCP tool: {name}")

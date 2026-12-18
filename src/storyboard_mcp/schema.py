@@ -42,6 +42,7 @@ class StoryboardSpec:
     voice_map: dict[str, str] = field(default_factory=dict)
     bgm_path: str | None = None
     bgm_volume: float = 0.15
+    bgm_duck: bool = False
     scenes: tuple[SceneSpec, ...] = ()
 
     def estimated_duration_sec(self) -> float:
@@ -146,6 +147,7 @@ def parse_storyboard_dict(data: dict[str, Any], *, base_dir: Path | None = None)
     voice_map = {str(k): str(v) for k, v in (data.get("voice_map") or {}).items()}
     bgm_path = _resolve_media(data.get("bgm_path"))
     bgm_vol = float(data.get("bgm_volume", 0.15))
+    bgm_duck = bool(data.get("bgm_duck", False))
 
     return StoryboardSpec(
         title=title,
@@ -156,6 +158,7 @@ def parse_storyboard_dict(data: dict[str, Any], *, base_dir: Path | None = None)
         voice_map=voice_map,
         bgm_path=bgm_path,
         bgm_volume=max(0.0, min(1.0, bgm_vol)),
+        bgm_duck=bgm_duck,
         scenes=tuple(scenes),
     )
 

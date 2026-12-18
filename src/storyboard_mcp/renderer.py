@@ -27,14 +27,38 @@ def find_binary(name: str) -> str:
     raise RuntimeError(f"Required binary '{name}' not found on PATH. Install FFmpeg first.")
 
 
-def ffmpeg_supports_ass_filter(ffmpeg_bin: str | None = None) -> bool:
-    """Return True if the installed FFmpeg binary includes libass ('ass' video filter)."""
+def ffmpeg_supports_filter(filter_name: str, ffmpeg_bin: str | None = None) -> bool:
+    """Return True if the installed FFmpeg binary includes the named filter."""
     binary = ffmpeg_bin or find_binary("ffmpeg")
     try:
         out = subprocess.check_output([binary, "-hide_banner", "-filters"], text=True, stderr=subprocess.STDOUT)
     except Exception:
         return False
-    return bool(re.search(r"\bass\b\s+V->V", out))
+    pattern = r"\bass\b\s+V->V" if filter_name == "ass" else rf"\b{re.escape(filter_name)}\b"
+    return bool(re.search(pattern, out))
+
+
+def ffmpeg_supports_ass_filter(ffmpeg_bin: str | None = None) -> bool:
+    """Return True if the installed FFmpeg binary includes libass ('ass' video filter)."""
+    return ffmpeg_supports_filter("ass", ffmpeg_bin)
+
+
+def build_bgm_filter_complex(*, bgm_volume: float, duck: bool) -> str:
+    """Build deterministic FFmpeg filter_complex graph for narration + background music mixing."""
+    clamped = max(0.0, min(1.0, float(bgm_volume)))
+    norm_fmt = "aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono"
+    if duck:
+        return (
+            f"[0:a]{norm_fmt},asplit=2[vo][sc];"
+            f"[1:a]{norm_fmt},volume={clamped:.3f}[bgm_raw];"
+            f"[bgm_raw][sc]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=250[bgm_ducked];"
+            f"[vo][bgm_ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]"
+        )
+    return (
+        f"[0:a]{norm_fmt}[vo];"
+        f"[1:a]{norm_fmt},volume={clamped:.3f}[bgm];"
+        f"[vo][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]"
+    )
 
 
 def _escape_ffmpeg_filter_path(path: Path) -> str:
@@ -261,11 +285,26 @@ def render_storyboard(
     export_fcpxml: bool = False,
     burn_subtitles: bool = False,
     loudnorm: bool = False,
+    bgm_path: Path | str | None = None,
+    bgm_volume: float | None = None,
+    bgm_duck: bool | None = None,
 ) -> dict[str, Any]:
     """Render all scenes of a StoryboardSpec into an MP4 file and companion caption/timeline files."""
     ffmpeg = find_binary("ffmpeg")
     out_path = output_mp4.resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    resolved_bgm: Path | None = None
+    raw_bgm = str(bgm_path) if bgm_path is not None else spec.bgm_path
+    if raw_bgm:
+        cand = Path(raw_bgm).resolve()
+        if not cand.is_file():
+            raise FileNotFoundError(f"BGM audio file not found: {cand}")
+        resolved_bgm = cand
+    eff_bgm_vol = max(0.0, min(1.0, float(bgm_volume if bgm_volume is not None else spec.bgm_volume)))
+    req_bgm_duck = bool(bgm_duck if bgm_duck is not None else spec.bgm_duck)
+    bgm_mixed = False
+    bgm_duck_applied = False
 
     with tempfile.TemporaryDirectory(prefix="storyboard_mcp_") as tmp:
         work_dir = Path(tmp)
@@ -290,7 +329,7 @@ def render_storyboard(
             encoding="utf-8",
         )
 
-        merged_mp4 = work_dir / "merged.mp4" if (spec.bgm_path and Path(spec.bgm_path).is_file()) else out_path
+        merged_mp4 = work_dir / "merged.mp4" if resolved_bgm is not None else out_path
         subprocess.run(
             [
                 ffmpeg,
@@ -312,8 +351,10 @@ def render_storyboard(
             check=True,
         )
 
-        if merged_mp4 != out_path and spec.bgm_path:
+        if merged_mp4 != out_path and resolved_bgm is not None:
             total_len = sum(durations)
+            use_duck = req_bgm_duck and ffmpeg_supports_filter("sidechaincompress", ffmpeg)
+            fc = build_bgm_filter_complex(bgm_volume=eff_bgm_vol, duck=use_duck)
             subprocess.run(
                 [
                     ffmpeg,
@@ -325,9 +366,9 @@ def render_storyboard(
                     "-stream_loop",
                     "-1",
                     "-i",
-                    spec.bgm_path,
+                    str(resolved_bgm),
                     "-filter_complex",
-                    f"[1:a]volume={spec.bgm_volume:.3f}[bgm];[0:a][bgm]amix=inputs=2:duration=first[aout]",
+                    fc,
                     "-map",
                     "0:v",
                     "-map",
@@ -338,12 +379,18 @@ def render_storyboard(
                     "copy",
                     "-c:a",
                     "aac",
+                    "-ar",
+                    "24000",
+                    "-ac",
+                    "1",
                     "-movflags",
                     "+faststart",
                     str(out_path),
                 ],
                 check=True,
             )
+            bgm_mixed = True
+            bgm_duck_applied = use_duck
 
     srt_path: Path | None = None
     if export_srt:
@@ -444,6 +491,8 @@ def render_storyboard(
         "output_fcpxml": str(fcpxml_path) if fcpxml_path else None,
         "burn_subtitles_applied": burned,
         "burn_subtitles_note": burn_fallback,
+        "bgm_mixed": bgm_mixed,
+        "bgm_duck_applied": bgm_duck_applied,
         "loudnorm_applied": loudnorm_applied,
         "resolution": [spec.width, spec.height],
         "fps": spec.fps,
