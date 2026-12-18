@@ -18,7 +18,8 @@ Turn structured scene specifications into ready-to-publish H.264 + AAC `.mp4` vi
 ## Key Capabilities
 
 - **Zero Mandatory Python Dependencies**: Core schema, MCP `stdio` JSON-RPC 2.0 server, SubRip `.srt` timeline generator, synthetic PCM WAV offline audio generator, and FFmpeg filtergraph builder use only the **Python 3.11+ standard library** + system `ffmpeg`.
-- **First-Class MCP Stdio Server (`storyboard-mcp serve-mcp`)**: Exposes eight structured tools directly to **OpenAI Codex CLI**, **Claude Code**, and **Cursor**:
+- **First-Class MCP Stdio Server (`storyboard-mcp serve-mcp`)**: Exposes nine structured tools directly to **OpenAI Codex CLI**, **Claude Code**, and **Cursor**:
+  - `storyboard_doctor` — inspect host FFmpeg/FFprobe encoders (`libx264`, `aac`), filters (`libass`, `loudnorm`, `sidechaincompress`), and optional neural TTS readiness
   - `storyboard_validate` — validate storyboard JSON & calculate resolution and duration
   - `storyboard_list_voices` — list built-in English & Chinese neural voice presets
   - `storyboard_export_srt` — export frame-aligned SubRip (`.srt`) captions
@@ -26,7 +27,7 @@ Turn structured scene specifications into ready-to-publish H.264 + AAC `.mp4` vi
   - `storyboard_export_ass` — export resolution-aware Advanced SubStation Alpha (`.ass`) styled captions
   - `storyboard_export_fcpxml` — export editable FCPXML 1.10 timelines for Final Cut Pro & DaVinci Resolve
   - `storyboard_preview_grid` — composite a single contact-sheet PNG grid (one frame per scene) for instant visual QA
-  - `storyboard_render_video` — render complete H.264/AAC `.mp4` with optional `--burn-subtitles` (`libass` auto-detection with graceful sidecar fallback) and EBU R128 `--loudnorm` (`-16 LUFS`) audio normalization
+  - `storyboard_render_video` — render complete H.264/AAC `.mp4` with optional `--burn-subtitles`, sidechain voice-triggered `--bgm-duck` auto-ducking, and EBU R128 `--loudnorm` (`-16 LUFS`) audio normalization
 - **Offline-First & Neural TTS Ready**: Ships with a deterministic standard-library WAV generator (`--voice-engine synthetic`) so CI pipelines and offline previews work out of the box without API keys, plus optional `edge-tts` integration (`pip install -e ".[tts]"`).
 
 ---
@@ -50,8 +51,9 @@ python3 -m pip install -e .
 ### Render a Video from the CLI
 
 ```bash
+storyboard-mcp doctor
 storyboard-mcp validate examples/voyager_brief.json
-storyboard-mcp render -i examples/voyager_brief.json -o output/voyager_brief.mp4
+storyboard-mcp render -i examples/voyager_brief.json -o output/voyager_brief.mp4 --loudnorm
 ```
 
 This produces `output/voyager_brief.mp4` (`H.264 yuv420p` + `AAC`) and `output/voyager_brief.srt`.

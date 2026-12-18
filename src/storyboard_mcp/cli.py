@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .doctor import run_doctor
 from .mcp_server import serve_stdio
 from .preview import generate_contact_sheet
 from .renderer import render_storyboard
@@ -51,6 +52,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Normalize output audio loudness to EBU R128 (-16 LUFS / -1.5 dBTP) without re-encoding video",
     )
+    p_ren.add_argument(
+        "--bgm",
+        type=Path,
+        default=None,
+        help="Optional background music audio file (overrides storyboard bgm_path)",
+    )
+    p_ren.add_argument(
+        "--bgm-volume",
+        type=float,
+        default=None,
+        help="Background music gain in [0.0, 1.0] (overrides storyboard bgm_volume)",
+    )
+    p_ren.add_argument(
+        "--bgm-duck",
+        action="store_true",
+        help="Enable sidechain voice-triggered BGM auto-ducking during active narration",
+    )
 
     p_ass = sub.add_parser("export-ass", help="Export resolution-aware ASS (.ass) styled subtitles")
     p_ass.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
@@ -71,6 +89,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_grd.add_argument("--tile-width", type=int, default=320, help="Per-scene tile width in pixels (default: 320)")
     p_grd.add_argument("--video", type=Path, default=None, help="Optional rendered .mp4 to sample midpoint frames from")
 
+    p_doc = sub.add_parser("doctor", help="Inspect Python, FFmpeg/FFprobe encoders, filters, and optional TTS capabilities")
+    p_doc.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit with code 1 if any optional filters or neural TTS packages are missing",
+    )
+
     sub.add_parser("voices", help="List built-in neural TTS voice presets")
     sub.add_parser("serve-mcp", help="Start the Model Context Protocol (MCP) JSON-RPC stdio server")
     return parser
@@ -79,6 +104,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "doctor":
+        report = run_doctor()
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        if not report["healthy"]:
+            return 1
+        if args.strict and report["warnings"]:
+            return 1
+        return 0
 
     if args.command == "voices":
         print(json.dumps(VOICE_PRESETS, ensure_ascii=False, indent=2))
@@ -101,6 +135,9 @@ def main(argv: list[str] | None = None) -> int:
             export_fcpxml=args.export_fcpxml,
             burn_subtitles=args.burn_subtitles,
             loudnorm=args.loudnorm,
+            bgm_path=args.bgm,
+            bgm_volume=args.bgm_volume,
+            bgm_duck=True if args.bgm_duck else None,
         )
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0

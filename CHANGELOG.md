@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0] - 2026-12-18
+
+### Added
+- Environment & FFmpeg capability diagnostics (`storyboard-mcp doctor [--strict]` CLI & `storyboard_doctor` MCP tool) verifying Python 3.11+, `ffmpeg`/`ffprobe` binaries, required `libx264`/`aac` encoders, filter availability (`ass`, `loudnorm`, `sidechaincompress`), and optional `edge-tts` support with home-directory path redaction.
+- Sidechain voice-triggered background music auto-ducking (`bgm_duck` JSON field, `--bgm` / `--bgm-volume` / `--bgm-duck` CLI flags, and matching `storyboard_render_video` MCP parameters) using FFmpeg `sidechaincompress` and unity-gain `amix` (`normalize=0`).
+
 ## [0.5.0] - 2026-12-16
 
 ### Added
