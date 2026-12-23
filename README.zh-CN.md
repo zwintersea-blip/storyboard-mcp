@@ -13,7 +13,7 @@
 ## 核心优势
 
 - **零强制第三方 Python 依赖**：核心 Schema 校验、MCP `stdio` JSON-RPC 2.0 协议栈、SRT 字幕时间轴计算、离线合成音频生成与 FFmpeg 滤镜链构建全部基于 **Python 3.11+ 标准库** + 系统 `ffmpeg`。
-- **原生接入 Codex CLI / Claude Code / Cursor**：通过 `storyboard-mcp serve-mcp` 暴露 9 个标准化 MCP 工具（`storyboard_doctor`、`storyboard_validate`、`storyboard_list_voices`、`storyboard_export_srt`、`storyboard_export_vtt`、`storyboard_export_ass`、`storyboard_export_fcpxml`、`storyboard_preview_grid`、`storyboard_render_video`），支持主机 FFmpeg 编解码器与滤镜能力自检、多镜九宫格缩略图联系表（Contact Sheet PNG）秒级质检、人声触发的侧链 BGM 自动闪避混音（`--bgm-duck`）、EBU R128 响度标准化（`--loudnorm`）、自适应分辨率 `.ass` 样式字幕与可选硬字幕压制，以及一键导出 Final Cut Pro / DaVinci Resolve `.fcpxml` 时间线工程。
+- **原生接入 Codex CLI / Claude Code / Cursor**：通过 `storyboard-mcp serve-mcp` 完整实现 MCP `tools/*`、`resources/*`（内置 Schema 与横竖屏起始模板）及 `prompts/*`（`draft-storyboard` 分镜起草提示词），暴露 10 个标准化 MCP 工具（`storyboard_doctor`、`storyboard_validate`、`storyboard_list_voices`、`storyboard_export_srt`、`storyboard_export_vtt`、`storyboard_export_ass`、`storyboard_export_fcpxml`、`storyboard_export_chapters`、`storyboard_preview_grid`、`storyboard_render_video`），支持主机 FFmpeg 编解码器与滤镜能力自检、YouTube/B站章节时间轴导出与 MP4 原生 `FFMETADATA1` 章节嵌入（`--embed-chapters`）、多镜九宫格缩略图联系表（Contact Sheet PNG）秒级质检、人声触发的侧链 BGM 自动闪避混音（`--bgm-duck`）、EBU R128 响度标准化（`--loudnorm`）、自适应分辨率 `.ass` 样式字幕与可选硬字幕压制，以及一键导出 Final Cut Pro / DaVinci Resolve `.fcpxml` 时间线工程。
 - **离线确定性测试 + 可选神经网络配音**：默认内置离线合成音轨（无需任何外部密钥即可跑通完整成片流水线与 CI 测试），也可通过 `pip install -e ".[tts]"` 开启 `edge-tts` 多角色语音合成。
 
 ---
