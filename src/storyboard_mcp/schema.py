@@ -19,6 +19,7 @@ class SceneSpec:
     speaker: str
     narration: str
     duration_sec: float = 3.0
+    title: str | None = None
     image_path: str | None = None
     clip_path: str | None = None
     camera_motion: str = "zoom_in"
@@ -127,12 +128,16 @@ def parse_storyboard_dict(data: dict[str, Any], *, base_dir: Path | None = None)
         if not _HEX_RE.match(accent):
             raise ValueError(f"Scene #{idx} accent_hex '{accent}' must be a 6-digit hex color.")
 
+        raw_scene_title = item.get("title")
+        scene_title = str(raw_scene_title).strip() if raw_scene_title is not None and str(raw_scene_title).strip() else None
+
         scenes.append(
             SceneSpec(
                 scene_id=int(item.get("scene_id", idx)),
                 speaker=str(item.get("speaker") or "Narrator").strip(),
                 narration=str(item.get("narration") or "").strip(),
                 duration_sec=dur,
+                title=scene_title,
                 image_path=_resolve_media(item.get("image_path")),
                 clip_path=_resolve_media(item.get("clip_path")),
                 camera_motion=motion,

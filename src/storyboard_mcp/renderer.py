@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .chapters import build_ffmetadata_chapters, write_chapters
 from .schema import SceneSpec, StoryboardSpec
 from .subtitles import write_ass, write_srt, write_vtt
 from .timeline import write_fcpxml
@@ -283,6 +284,8 @@ def render_storyboard(
     export_vtt: bool = False,
     export_ass: bool = False,
     export_fcpxml: bool = False,
+    export_chapters: bool = False,
+    embed_chapters: bool = False,
     burn_subtitles: bool = False,
     loudnorm: bool = False,
     bgm_path: Path | str | None = None,
@@ -480,6 +483,53 @@ def render_storyboard(
     if export_fcpxml:
         fcpxml_path = write_fcpxml(out_path.with_suffix(".fcpxml"), spec, durations)
 
+    chapters_path: Path | None = None
+    if export_chapters:
+        chapters_path = write_chapters(out_path.with_suffix(".chapters.txt"), spec.scenes, durations)
+
+    chapters_embedded = False
+    if embed_chapters:
+        meta_tmp = out_path.with_name(f".{out_path.stem}.ffmeta.txt")
+        chap_tmp = out_path.with_name(f".{out_path.stem}.chapters.mp4")
+        try:
+            meta_tmp.write_text(
+                build_ffmetadata_chapters(spec.title, spec.scenes, durations),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(out_path),
+                    "-f",
+                    "ffmetadata",
+                    "-i",
+                    str(meta_tmp),
+                    "-map",
+                    "0",
+                    "-map_metadata",
+                    "1",
+                    "-map_chapters",
+                    "1",
+                    "-c",
+                    "copy",
+                    "-movflags",
+                    "+faststart",
+                    str(chap_tmp),
+                ],
+                check=True,
+            )
+            chap_tmp.replace(out_path)
+            chapters_embedded = True
+        finally:
+            if meta_tmp.exists():
+                meta_tmp.unlink()
+            if chap_tmp.exists():
+                chap_tmp.unlink()
+
     actual_total = round(probe_duration_sec(out_path), 3)
     return {
         "ok": True,
@@ -489,6 +539,8 @@ def render_storyboard(
         "output_vtt": str(vtt_path) if vtt_path else None,
         "output_ass": str(ass_path) if ass_path else None,
         "output_fcpxml": str(fcpxml_path) if fcpxml_path else None,
+        "output_chapters": str(chapters_path) if chapters_path else None,
+        "chapters_embedded": chapters_embedded,
         "burn_subtitles_applied": burned,
         "burn_subtitles_note": burn_fallback,
         "bgm_mixed": bgm_mixed,

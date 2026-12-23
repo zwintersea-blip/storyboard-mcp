@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .chapters import write_chapters
 from .doctor import run_doctor
 from .mcp_server import serve_stdio
 from .preview import generate_contact_sheet
@@ -42,6 +43,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_ren.add_argument("--export-vtt", action="store_true", help="Also export companion .vtt HTML5 caption track")
     p_ren.add_argument("--export-ass", action="store_true", help="Also export companion .ass styled subtitle file")
     p_ren.add_argument("--export-fcpxml", action="store_true", help="Also export companion .fcpxml NLE timeline")
+    p_ren.add_argument(
+        "--export-chapters",
+        action="store_true",
+        help="Also export YouTube/Bilibili timestamp chapters (.chapters.txt)",
+    )
+    p_ren.add_argument(
+        "--embed-chapters",
+        action="store_true",
+        help="Embed native FFMETADATA1 scene chapters into the rendered MP4 container",
+    )
     p_ren.add_argument(
         "--burn-subtitles",
         action="store_true",
@@ -81,6 +92,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_fcp = sub.add_parser("export-fcpxml", help="Export editable FCPXML 1.10 timeline for Final Cut Pro / DaVinci Resolve")
     p_fcp.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
     p_fcp.add_argument("-o", "--output", type=Path, required=True, help="Output .fcpxml file")
+
+    p_chp = sub.add_parser("export-chapters", help="Export YouTube/Bilibili timestamp chapter markers (.chapters.txt)")
+    p_chp.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
+    p_chp.add_argument("-o", "--output", type=Path, required=True, help="Output chapters text file")
 
     p_grd = sub.add_parser("preview-grid", help="Generate a contact-sheet PNG grid with one frame per scene")
     p_grd.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
@@ -133,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
             export_vtt=args.export_vtt,
             export_ass=args.export_ass,
             export_fcpxml=args.export_fcpxml,
+            export_chapters=args.export_chapters,
+            embed_chapters=args.embed_chapters,
             burn_subtitles=args.burn_subtitles,
             loudnorm=args.loudnorm,
             bgm_path=args.bgm,
@@ -158,6 +175,12 @@ def main(argv: list[str] | None = None) -> int:
         spec = load_storyboard(args.input)
         out = write_fcpxml(args.output.resolve(), spec)
         print(json.dumps({"ok": True, "output_fcpxml": str(out), "scene_count": len(spec.scenes)}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "export-chapters":
+        spec = load_storyboard(args.input)
+        out = write_chapters(args.output.resolve(), spec.scenes)
+        print(json.dumps({"ok": True, "output_chapters": str(out), "scene_count": len(spec.scenes)}, ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "preview-grid":
