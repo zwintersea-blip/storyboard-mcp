@@ -8,10 +8,10 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from .chapters import build_ffmetadata_chapters, write_chapters
-from .schema import SceneSpec, StoryboardSpec
+from .schema import ALLOWED_TRANSITIONS, SceneSpec, StoryboardSpec
 from .subtitles import write_ass, write_srt, write_vtt
 from .timeline import write_fcpxml
 from .tts import resolve_voice_id, synthesize_speech
@@ -60,6 +60,48 @@ def build_bgm_filter_complex(*, bgm_volume: float, duck: bool) -> str:
         f"[1:a]{norm_fmt},volume={clamped:.3f}[bgm];"
         f"[vo][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]"
     )
+
+
+def build_xfade_filter_complex(
+    durations: Sequence[float],
+    *,
+    transition: str,
+    transition_duration_sec: float,
+    fps: int,
+) -> tuple[str, list[float], float]:
+    """Build deterministic xfade + acrossfade filtergraph and overlap-compensated scene durations."""
+    if transition not in ALLOWED_TRANSITIONS or transition == "cut":
+        raise ValueError(f"Expected non-cut transition from {ALLOWED_TRANSITIONS}, got '{transition}'.")
+    count = len(durations)
+    if count < 2:
+        return "", list(durations), 0.0
+
+    min_seg = min(durations)
+    eff_tdur = round(max(0.05, min(float(transition_duration_sec), min_seg * 0.4)), 3)
+
+    parts: list[str] = []
+    norm_afmt = "aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono"
+    for idx in range(count):
+        parts.append(f"[{idx}:v]settb=AVTB,fps={fps}[v{idx}]")
+        parts.append(f"[{idx}:a]{norm_afmt}[a{idx}]")
+
+    prev_v = "v0"
+    prev_a = "a0"
+    offset = 0.0
+    for idx in range(1, count):
+        offset = round(offset + durations[idx - 1] - eff_tdur, 3)
+        next_v = "vout_raw" if idx == count - 1 else f"vx{idx}"
+        next_a = "axout" if idx == count - 1 else f"ax{idx}"
+        parts.append(
+            f"[{prev_v}][v{idx}]xfade=transition={transition}:duration={eff_tdur:.3f}:offset={offset:.3f}[{next_v}]"
+        )
+        parts.append(f"[{prev_a}][a{idx}]acrossfade=d={eff_tdur:.3f}:c1=tri:c2=tri[{next_a}]")
+        prev_v = next_v
+        prev_a = next_a
+
+    parts.append("[vout_raw]format=yuv420p[vout]")
+    effective_durations = [round(d - eff_tdur, 3) for d in durations[:-1]] + [round(durations[-1], 3)]
+    return ";".join(parts), effective_durations, eff_tdur
 
 
 def _escape_ffmpeg_filter_path(path: Path) -> str:
@@ -291,6 +333,8 @@ def render_storyboard(
     bgm_path: Path | str | None = None,
     bgm_volume: float | None = None,
     bgm_duck: bool | None = None,
+    transition: str | None = None,
+    transition_duration_sec: float | None = None,
 ) -> dict[str, Any]:
     """Render all scenes of a StoryboardSpec into an MP4 file and companion caption/timeline files."""
     ffmpeg = find_binary("ffmpeg")
@@ -306,8 +350,18 @@ def render_storyboard(
         resolved_bgm = cand
     eff_bgm_vol = max(0.0, min(1.0, float(bgm_volume if bgm_volume is not None else spec.bgm_volume)))
     req_bgm_duck = bool(bgm_duck if bgm_duck is not None else spec.bgm_duck)
+    eff_transition = str(transition if transition is not None else spec.transition).strip().lower()
+    if eff_transition not in ALLOWED_TRANSITIONS:
+        raise ValueError(f"Unsupported transition '{eff_transition}'. Allowed: {ALLOWED_TRANSITIONS}")
+    req_tdur = float(
+        transition_duration_sec if transition_duration_sec is not None else spec.transition_duration_sec
+    )
+    if req_tdur <= 0.05 or req_tdur > 3.0:
+        raise ValueError(f"transition_duration_sec ({req_tdur}) must be in (0.05, 3.0].")
     bgm_mixed = False
     bgm_duck_applied = False
+    transition_applied = "cut"
+    applied_tdur = 0.0
 
     with tempfile.TemporaryDirectory(prefix="storyboard_mcp_") as tmp:
         work_dir = Path(tmp)
@@ -326,36 +380,81 @@ def render_storyboard(
             segments.append(seg_path)
             durations.append(seg_dur)
 
-        concat_txt = work_dir / "concat.txt"
-        concat_txt.write_text(
-            "".join(f"file '{p.as_posix()}'\n" for p in segments),
-            encoding="utf-8",
-        )
-
         merged_mp4 = work_dir / "merged.mp4" if resolved_bgm is not None else out_path
-        subprocess.run(
-            [
-                ffmpeg,
-                "-y",
-                "-v",
-                "error",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                str(concat_txt),
-                "-c",
-                "copy",
-                "-movflags",
-                "+faststart",
-                str(merged_mp4),
-            ],
-            check=True,
-        )
+        timeline_durations = list(durations)
+        if eff_transition != "cut" and len(segments) >= 2 and ffmpeg_supports_filter("xfade", ffmpeg):
+            xf_graph, timeline_durations, applied_tdur = build_xfade_filter_complex(
+                durations,
+                transition=eff_transition,
+                transition_duration_sec=req_tdur,
+                fps=spec.fps,
+            )
+            in_args: list[str] = []
+            for seg_file in segments:
+                in_args.extend(["-i", str(seg_file)])
+            subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-v",
+                    "error",
+                    *in_args,
+                    "-filter_complex",
+                    xf_graph,
+                    "-map",
+                    "[vout]",
+                    "-map",
+                    "[axout]",
+                    "-r",
+                    str(spec.fps),
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "aac",
+                    "-ar",
+                    "24000",
+                    "-ac",
+                    "1",
+                    "-movflags",
+                    "+faststart",
+                    str(merged_mp4),
+                ],
+                check=True,
+            )
+            transition_applied = eff_transition
+        else:
+            concat_txt = work_dir / "concat.txt"
+            concat_txt.write_text(
+                "".join(f"file '{p.as_posix()}'\n" for p in segments),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-v",
+                    "error",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    str(concat_txt),
+                    "-c",
+                    "copy",
+                    "-movflags",
+                    "+faststart",
+                    str(merged_mp4),
+                ],
+                check=True,
+            )
 
         if merged_mp4 != out_path and resolved_bgm is not None:
-            total_len = sum(durations)
+            total_len = sum(timeline_durations)
             use_duck = req_bgm_duck and ffmpeg_supports_filter("sidechaincompress", ffmpeg)
             fc = build_bgm_filter_complex(bgm_volume=eff_bgm_vol, duck=use_duck)
             subprocess.run(
@@ -397,11 +496,11 @@ def render_storyboard(
 
     srt_path: Path | None = None
     if export_srt:
-        srt_path = write_srt(out_path.with_suffix(".srt"), spec.scenes, durations)
+        srt_path = write_srt(out_path.with_suffix(".srt"), spec.scenes, timeline_durations)
 
     vtt_path: Path | None = None
     if export_vtt:
-        vtt_path = write_vtt(out_path.with_suffix(".vtt"), spec.scenes, durations)
+        vtt_path = write_vtt(out_path.with_suffix(".vtt"), spec.scenes, timeline_durations)
 
     ass_path: Path | None = None
     if export_ass or burn_subtitles:
@@ -411,7 +510,7 @@ def render_storyboard(
             width=spec.width,
             height=spec.height,
             title=spec.title,
-            actual_durations=durations,
+            actual_durations=timeline_durations,
         )
 
     burned = False
@@ -481,11 +580,11 @@ def render_storyboard(
 
     fcpxml_path: Path | None = None
     if export_fcpxml:
-        fcpxml_path = write_fcpxml(out_path.with_suffix(".fcpxml"), spec, durations)
+        fcpxml_path = write_fcpxml(out_path.with_suffix(".fcpxml"), spec, timeline_durations)
 
     chapters_path: Path | None = None
     if export_chapters:
-        chapters_path = write_chapters(out_path.with_suffix(".chapters.txt"), spec.scenes, durations)
+        chapters_path = write_chapters(out_path.with_suffix(".chapters.txt"), spec.scenes, timeline_durations)
 
     chapters_embedded = False
     if embed_chapters:
@@ -493,7 +592,7 @@ def render_storyboard(
         chap_tmp = out_path.with_name(f".{out_path.stem}.chapters.mp4")
         try:
             meta_tmp.write_text(
-                build_ffmetadata_chapters(spec.title, spec.scenes, durations),
+                build_ffmetadata_chapters(spec.title, spec.scenes, timeline_durations),
                 encoding="utf-8",
             )
             subprocess.run(
@@ -546,6 +645,8 @@ def render_storyboard(
         "bgm_mixed": bgm_mixed,
         "bgm_duck_applied": bgm_duck_applied,
         "loudnorm_applied": loudnorm_applied,
+        "transition_applied": transition_applied,
+        "transition_duration_sec": applied_tdur,
         "resolution": [spec.width, spec.height],
         "fps": spec.fps,
         "scene_count": len(spec.scenes),

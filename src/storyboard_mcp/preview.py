@@ -176,3 +176,123 @@ def generate_contact_sheet(
         "scene_count": scene_count,
         "source_mode": "rendered_video" if use_video else "storyboard_assets",
     }
+
+
+def export_thumbnail(
+    spec: StoryboardSpec,
+    output_image: Path,
+    *,
+    scene_index: int = 1,
+    at_sec: float | None = None,
+    width: int | None = None,
+    height: int | None = None,
+    video_path: Path | None = None,
+) -> dict[str, Any]:
+    """Export a high-resolution cover thumbnail (.png, .jpg, or .webp) from a chosen scene or timestamp."""
+    if scene_index < 1 or scene_index > len(spec.scenes):
+        raise ValueError(f"'scene_index' ({scene_index}) must be between 1 and {len(spec.scenes)}.")
+
+    raw_w = int(width if width is not None else spec.width)
+    raw_h = int(height if height is not None else spec.height)
+    if raw_w < 160 or raw_h < 160:
+        raise ValueError(f"Thumbnail dimensions [{raw_w}, {raw_h}] must be >= 160.")
+    tw = raw_w + (raw_w % 2)
+    th = raw_h + (raw_h % 2)
+
+    out_path = output_image.resolve()
+    suffix = out_path.suffix.lower()
+    if suffix not in (".png", ".jpg", ".jpeg", ".webp"):
+        raise ValueError(f"Unsupported thumbnail extension '{suffix}'. Use .png, .jpg, .jpeg, or .webp.")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    ffmpeg = find_binary("ffmpeg")
+    scene = spec.scenes[scene_index - 1]
+    use_video = video_path is not None and video_path.is_file()
+
+    if at_sec is not None:
+        target_sec = max(0.0, float(at_sec))
+    else:
+        prior = sum(s.duration_sec + s.pause_after_sec for s in spec.scenes[: scene_index - 1])
+        target_sec = prior + (scene.duration_sec * 0.5)
+
+    scale_pad_vf = (
+        f"scale={tw}:{th}:force_original_aspect_ratio=decrease,"
+        f"pad={tw}:{th}:(ow-iw)/2:(oh-ih)/2:color=0x111827"
+    )
+
+    if use_video and video_path is not None:
+        subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-ss",
+                f"{target_sec:.3f}",
+                "-i",
+                str(video_path),
+                "-vf",
+                scale_pad_vf,
+                "-frames:v",
+                "1",
+                str(out_path),
+            ],
+            check=True,
+        )
+    elif scene.clip_path and Path(scene.clip_path).is_file():
+        clip_seek = max(0.0, float(at_sec)) if at_sec is not None else 0.0
+        subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-ss",
+                f"{clip_seek:.3f}",
+                "-i",
+                scene.clip_path,
+                "-vf",
+                scale_pad_vf,
+                "-frames:v",
+                "1",
+                str(out_path),
+            ],
+            check=True,
+        )
+    elif scene.image_path and Path(scene.image_path).is_file():
+        subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                scene.image_path,
+                "-vf",
+                scale_pad_vf,
+                "-frames:v",
+                "1",
+                str(out_path),
+            ],
+            check=True,
+        )
+    else:
+        if suffix == ".png":
+            _generate_procedural_slate(ffmpeg, out_path, width=tw, height=th, accent_hex=scene.accent_hex)
+        else:
+            with tempfile.TemporaryDirectory(prefix="storyboard_thumb_") as tmp:
+                slate_png = Path(tmp) / "slate.png"
+                _generate_procedural_slate(ffmpeg, slate_png, width=tw, height=th, accent_hex=scene.accent_hex)
+                subprocess.run(
+                    [ffmpeg, "-y", "-v", "error", "-i", str(slate_png), "-frames:v", "1", str(out_path)],
+                    check=True,
+                )
+
+    return {
+        "ok": True,
+        "output_image": str(out_path),
+        "resolution": [tw, th],
+        "scene_index": scene_index,
+        "timestamp_sec": round(target_sec, 3),
+        "source_mode": "rendered_video" if use_video else "storyboard_assets",
+    }
