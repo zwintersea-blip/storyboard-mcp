@@ -10,9 +10,9 @@ from typing import Any, TextIO
 from . import __version__
 from .chapters import write_chapters
 from .doctor import run_doctor
-from .preview import generate_contact_sheet
+from .preview import export_thumbnail, generate_contact_sheet
 from .renderer import render_storyboard
-from .schema import ALLOWED_ASPECTS, ALLOWED_MOTIONS, load_storyboard, parse_storyboard_dict
+from .schema import ALLOWED_ASPECTS, ALLOWED_MOTIONS, ALLOWED_TRANSITIONS, load_storyboard, parse_storyboard_dict
 from .subtitles import write_ass, write_srt, write_vtt
 from .timeline import write_fcpxml
 from .tts import VOICE_PRESETS
@@ -117,6 +117,21 @@ MCP_TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "storyboard_export_thumbnail",
+        "description": "Export a high-resolution cover thumbnail (.png, .jpg, or .webp) from a chosen scene or timestamp.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "storyboard_path": {"type": "string", "description": "Path to input storyboard .json"},
+                "output_image": {"type": "string", "description": "Target output thumbnail path (.png, .jpg, or .webp)"},
+                "scene_index": {"type": "integer", "default": 1, "description": "1-based scene index to sample"},
+                "at_sec": {"type": "number", "description": "Optional exact timestamp in seconds"},
+                "video_path": {"type": "string", "description": "Optional rendered .mp4 to extract frame from"},
+            },
+            "required": ["storyboard_path", "output_image"],
+        },
+    },
+    {
         "name": "storyboard_render_video",
         "description": "Render a storyboard JSON into an H.264/AAC MP4 video with FFmpeg camera motion and optional .srt subtitles.",
         "inputSchema": {
@@ -156,6 +171,15 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "bgm_duck": {
                     "type": "boolean",
                     "description": "Enable sidechain voice-triggered BGM auto-ducking during active narration",
+                },
+                "transition": {
+                    "type": "string",
+                    "enum": list(ALLOWED_TRANSITIONS),
+                    "description": "Optional cross-scene transition style (cut, fade, dissolve, wipeleft, wiperight, slideup, slidedown)",
+                },
+                "transition_duration_sec": {
+                    "type": "number",
+                    "description": "Optional cross-scene transition overlap duration in seconds (0.05 to 3.0)",
                 },
             },
             "required": ["storyboard_path", "output_mp4"],
@@ -222,6 +246,18 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             video_path=vpath,
         )
 
+    if name == "storyboard_export_thumbnail":
+        spec = load_storyboard(Path(str(arguments["storyboard_path"])))
+        vpath = Path(str(arguments["video_path"])).resolve() if arguments.get("video_path") else None
+        at_val = float(arguments["at_sec"]) if arguments.get("at_sec") is not None else None
+        return export_thumbnail(
+            spec,
+            Path(str(arguments["output_image"])),
+            scene_index=int(arguments.get("scene_index", 1)),
+            at_sec=at_val,
+            video_path=vpath,
+        )
+
     if name == "storyboard_render_video":
         spec = load_storyboard(Path(str(arguments["storyboard_path"])))
         bgm_vol_arg = float(arguments["bgm_volume"]) if arguments.get("bgm_volume") is not None else None
@@ -241,6 +277,12 @@ def _dispatch_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             bgm_path=str(arguments["bgm_path"]) if arguments.get("bgm_path") else None,
             bgm_volume=bgm_vol_arg,
             bgm_duck=bgm_duck_arg,
+            transition=str(arguments["transition"]) if arguments.get("transition") else None,
+            transition_duration_sec=(
+                float(arguments["transition_duration_sec"])
+                if arguments.get("transition_duration_sec") is not None
+                else None
+            ),
         )
 
     raise ValueError(f"Unknown MCP tool: {name}")
@@ -310,6 +352,8 @@ def _build_resource_payload(uri: str) -> str:
                 "bgm_path": {"type": "string"},
                 "bgm_volume": {"type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.15},
                 "bgm_duck": {"type": "boolean", "default": False},
+                "transition": {"type": "string", "enum": list(ALLOWED_TRANSITIONS), "default": "cut"},
+                "transition_duration_sec": {"type": "number", "exclusiveMinimum": 0.05, "maximum": 3.0, "default": 0.35},
                 "scenes": {
                     "type": "array",
                     "minItems": 1,

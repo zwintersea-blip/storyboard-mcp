@@ -11,9 +11,9 @@ from . import __version__
 from .chapters import write_chapters
 from .doctor import run_doctor
 from .mcp_server import serve_stdio
-from .preview import generate_contact_sheet
+from .preview import export_thumbnail, generate_contact_sheet
 from .renderer import render_storyboard
-from .schema import load_storyboard
+from .schema import ALLOWED_TRANSITIONS, load_storyboard
 from .subtitles import write_ass, write_vtt
 from .timeline import write_fcpxml
 from .tts import VOICE_PRESETS
@@ -80,6 +80,18 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Enable sidechain voice-triggered BGM auto-ducking during active narration",
     )
+    p_ren.add_argument(
+        "--transition",
+        choices=ALLOWED_TRANSITIONS,
+        default=None,
+        help="Cross-scene transition style (cut, fade, dissolve, wipeleft, wiperight, slideup, slidedown)",
+    )
+    p_ren.add_argument(
+        "--transition-duration",
+        type=float,
+        default=None,
+        help="Cross-scene transition overlap duration in seconds (default: 0.35)",
+    )
 
     p_ass = sub.add_parser("export-ass", help="Export resolution-aware ASS (.ass) styled subtitles")
     p_ass.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
@@ -103,6 +115,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_grd.add_argument("--columns", type=int, default=3, help="Grid columns (default: 3)")
     p_grd.add_argument("--tile-width", type=int, default=320, help="Per-scene tile width in pixels (default: 320)")
     p_grd.add_argument("--video", type=Path, default=None, help="Optional rendered .mp4 to sample midpoint frames from")
+
+    p_thm = sub.add_parser("export-thumbnail", help="Export a cover thumbnail (.png/.jpg/.webp) from a chosen scene or timestamp")
+    p_thm.add_argument("-i", "--input", type=Path, required=True, help="Input storyboard .json file")
+    p_thm.add_argument("-o", "--output", type=Path, required=True, help="Output thumbnail path (.png, .jpg, or .webp)")
+    p_thm.add_argument("--scene", type=int, default=1, help="1-based scene index to sample (default: 1)")
+    p_thm.add_argument("--at-sec", type=float, default=None, help="Optional exact timestamp in seconds when sampling --video")
+    p_thm.add_argument("--video", type=Path, default=None, help="Optional rendered .mp4 to extract frame from")
 
     p_doc = sub.add_parser("doctor", help="Inspect Python, FFmpeg/FFprobe encoders, filters, and optional TTS capabilities")
     p_doc.add_argument(
@@ -155,6 +174,8 @@ def main(argv: list[str] | None = None) -> int:
             bgm_path=args.bgm,
             bgm_volume=args.bgm_volume,
             bgm_duck=True if args.bgm_duck else None,
+            transition=args.transition,
+            transition_duration_sec=args.transition_duration,
         )
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
@@ -190,6 +211,18 @@ def main(argv: list[str] | None = None) -> int:
             args.output,
             columns=args.columns,
             tile_width=args.tile_width,
+            video_path=args.video.resolve() if args.video else None,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "export-thumbnail":
+        spec = load_storyboard(args.input)
+        res = export_thumbnail(
+            spec,
+            args.output,
+            scene_index=args.scene,
+            at_sec=args.at_sec,
             video_path=args.video.resolve() if args.video else None,
         )
         print(json.dumps(res, ensure_ascii=False, indent=2))

@@ -18,7 +18,7 @@ Turn structured scene specifications into ready-to-publish H.264 + AAC `.mp4` vi
 ## Key Capabilities
 
 - **Zero Mandatory Python Dependencies**: Core schema, MCP `stdio` JSON-RPC 2.0 server, SubRip `.srt` timeline generator, synthetic PCM WAV offline audio generator, and FFmpeg filtergraph builder use only the **Python 3.11+ standard library** + system `ffmpeg`.
-- **First-Class MCP Stdio Server (`storyboard-mcp serve-mcp`)**: Implements MCP `tools/*`, `resources/*` (`storyboard://schema/v1`, starter `9:16` & `16:9` templates), and `prompts/*` (`draft-storyboard`), exposing ten structured tools directly to **OpenAI Codex CLI**, **Claude Code**, and **Cursor**:
+- **First-Class MCP Stdio Server (`storyboard-mcp serve-mcp`)**: Implements MCP `tools/*`, `resources/*` (`storyboard://schema/v1`, starter `9:16` & `16:9` templates), and `prompts/*` (`draft-storyboard`), exposing eleven structured tools directly to **OpenAI Codex CLI**, **Claude Code**, and **Cursor**:
   - `storyboard_doctor` — inspect host FFmpeg/FFprobe encoders (`libx264`, `aac`), filters (`libass`, `loudnorm`, `sidechaincompress`), and optional neural TTS readiness
   - `storyboard_validate` — validate storyboard JSON & calculate resolution and duration
   - `storyboard_list_voices` — list built-in English & Chinese neural voice presets
@@ -28,7 +28,8 @@ Turn structured scene specifications into ready-to-publish H.264 + AAC `.mp4` vi
   - `storyboard_export_fcpxml` — export editable FCPXML 1.10 timelines for Final Cut Pro & DaVinci Resolve
   - `storyboard_export_chapters` — export YouTube/Bilibili timestamp chapters (`00:00 ...`) from scene titles
   - `storyboard_preview_grid` — composite a single contact-sheet PNG grid (one frame per scene) for instant visual QA
-  - `storyboard_render_video` — render complete H.264/AAC `.mp4` with optional `--burn-subtitles`, native `FFMETADATA1` MP4 chapter markers (`--embed-chapters`), sidechain voice-triggered `--bgm-duck` auto-ducking, and EBU R128 `--loudnorm` (`-16 LUFS`) audio normalization
+  - `storyboard_export_thumbnail` — extract a high-resolution cover thumbnail (`.png`, `.jpg`, or `.webp`) from a chosen scene or timestamp
+  - `storyboard_render_video` — render complete H.264/AAC `.mp4` with smooth `xfade` + `acrossfade` scene transitions (`--transition fade|dissolve|wipeleft|slideup`) and automatic overlap-compensated subtitle/chapter sync, optional `--burn-subtitles`, native `FFMETADATA1` MP4 chapter markers (`--embed-chapters`), sidechain voice-triggered `--bgm-duck` auto-ducking, and EBU R128 `--loudnorm` (`-16 LUFS`) audio normalization
 - **Offline-First & Neural TTS Ready**: Ships with a deterministic standard-library WAV generator (`--voice-engine synthetic`) so CI pipelines and offline previews work out of the box without API keys, plus optional `edge-tts` integration (`pip install -e ".[tts]"`).
 
 ---

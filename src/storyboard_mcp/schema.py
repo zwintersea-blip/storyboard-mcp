@@ -10,6 +10,7 @@ from typing import Any
 
 ALLOWED_ASPECTS = ("9:16", "16:9", "1:1")
 ALLOWED_MOTIONS = ("zoom_in", "zoom_out", "pan_left", "pan_right", "shake", "static")
+ALLOWED_TRANSITIONS = ("cut", "fade", "dissolve", "wipeleft", "wiperight", "slideup", "slidedown")
 _HEX_RE = re.compile(r"^#?[0-9A-Fa-f]{6}$")
 
 
@@ -44,10 +45,17 @@ class StoryboardSpec:
     bgm_path: str | None = None
     bgm_volume: float = 0.15
     bgm_duck: bool = False
+    transition: str = "cut"
+    transition_duration_sec: float = 0.35
     scenes: tuple[SceneSpec, ...] = ()
 
     def estimated_duration_sec(self) -> float:
-        return round(sum(s.duration_sec + s.pause_after_sec for s in self.scenes), 3)
+        raw_total = sum(s.duration_sec + s.pause_after_sec for s in self.scenes)
+        if self.transition != "cut" and len(self.scenes) >= 2:
+            min_seg = min(s.duration_sec + s.pause_after_sec for s in self.scenes)
+            eff_tdur = min(self.transition_duration_sec, round(min_seg * 0.4, 3))
+            raw_total -= (len(self.scenes) - 1) * eff_tdur
+        return round(max(0.2, raw_total), 3)
 
     def to_summary(self) -> dict[str, Any]:
         return {
@@ -55,6 +63,7 @@ class StoryboardSpec:
             "aspect_ratio": self.aspect_ratio,
             "resolution": [self.width, self.height],
             "fps": self.fps,
+            "transition": self.transition,
             "scene_count": len(self.scenes),
             "estimated_duration_sec": self.estimated_duration_sec(),
             "speakers": sorted({s.speaker for s in self.scenes}),
@@ -153,6 +162,12 @@ def parse_storyboard_dict(data: dict[str, Any], *, base_dir: Path | None = None)
     bgm_path = _resolve_media(data.get("bgm_path"))
     bgm_vol = float(data.get("bgm_volume", 0.15))
     bgm_duck = bool(data.get("bgm_duck", False))
+    transition = str(data.get("transition") or "cut").strip().lower()
+    if transition not in ALLOWED_TRANSITIONS:
+        raise ValueError(f"Unsupported transition '{transition}'. Allowed: {ALLOWED_TRANSITIONS}")
+    tdur = float(data.get("transition_duration_sec", 0.35))
+    if tdur <= 0.05 or tdur > 3.0:
+        raise ValueError(f"transition_duration_sec ({tdur}) must be in (0.05, 3.0].")
 
     return StoryboardSpec(
         title=title,
@@ -164,6 +179,8 @@ def parse_storyboard_dict(data: dict[str, Any], *, base_dir: Path | None = None)
         bgm_path=bgm_path,
         bgm_volume=max(0.0, min(1.0, bgm_vol)),
         bgm_duck=bgm_duck,
+        transition=transition,
+        transition_duration_sec=tdur,
         scenes=tuple(scenes),
     )
 
